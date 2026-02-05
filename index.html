@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Full Screen Snake</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background-color: #000;
+            color: #e0e0e0;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Fullscreen Prompt */
+        #fullscreenPrompt {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.98);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            color: #00ff00;
+            text-align: center;
+            padding: 20px;
+        }
+
+        #fullscreenPrompt h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 3em;
+            text-shadow: 0 0 15px #00ff00;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        #enterFullscreenBtn {
+            padding: 15px 50px;
+            font-size: 1.5em;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            margin-top: 30px;
+        }
+
+        #enterFullscreenBtn:hover {
+            background: #00cc00;
+            transform: scale(1.05);
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        /* Canvas - Full Screen */
+        #gameCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            image-rendering: pixelated;
+            transition: filter 0.3s ease;
+        }
+
+        /* Game Over Screen */
+        #gameOverScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            color: white;
+            font-size: 2.5em;
+            text-align: center;
+        }
+
+        #gameOverScreen h2 {
+            color: #ff0000;
+            margin-bottom: 20px;
+            font-size: 4em;
+            text-shadow: 0 0 20px #ff0000;
+        }
+
+        #finalScore {
+            color: #00ff00;
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        #restartCountdown {
+            color: #ffff00;
+            font-size: 1.5em;
+        }
+
+        /* Initial Settings Panel - Shows once after fullscreen */
+        #initialSettings {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            border: 2px solid #00ff00;
+            padding: 30px;
+            border-radius: 10px;
+            display: none;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 400px;
+            z-index: 30;
+            box-shadow: 0 0 30px rgba(0, 255, 0, 0.3);
+        }
+
+        .settings-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .settings-group h3 {
+            color: #00ff00;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #00ff00;
+            padding-bottom: 5px;
+        }
+
+        .slider-container {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+        }
+
+        .highlight {
+            color: #00ff00;
+            font-weight: bold;
+        }
+
+        input[type=range] {
+            width: 100%;
+            height: 6px;
+            background: #222;
+            border-radius: 3px;
+            outline: none;
+            accent-color: #00ff00;
+        }
+
+        #startGameBtn {
+            padding: 15px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 5px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        #startGameBtn:hover {
+            background: #00cc00;
+        }
+
+        /* Hidden Control Toggle (Small button in corner) */
+        #toggleControlsBtn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 10;
+            font-size: 12px;
+            display: none;
+        }
+
+        /* Hidden Controls Panel */
+        #hiddenControls {
+            position: fixed;
+            bottom: 60px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            border: 1px solid #00ff00;
+            padding: 15px;
+            border-radius: 5px;
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 10;
+            min-width: 200px;
+        }
+
+        .hidden-control-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .hidden-control-row button {
+            flex: 1;
+            padding: 8px;
+            background: #222;
+            color: #fff;
+            border: 1px solid #444;
+            cursor: pointer;
+            border-radius: 3px;
+        }
+
+        .hidden-control-row button:hover {
+            background: #00ff00;
+            color: #000;
+        }
+    </style>
+</head>
+<body>
+    <!-- Fullscreen Prompt -->
+    <div id="fullscreenPrompt">
+        <h1>FULL SCREEN SNAKE</h1>
+        <p>Enter full screen mode for the ultimate experience</p>
+        <button id="enterFullscreenBtn">ENTER FULL SCREEN</button>
+    </div>
+
+    <!-- Game Canvas -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Game Over Screen -->
+    <div id="gameOverScreen">
+        <h2>GAME OVER</h2>
+        <div>SCORE: <span id="finalScore">0</span></div>
+        <div>RESTARTING IN <span id="restartCountdown">2</span></div>
+    </div>
+
+    <!-- Initial Settings (Shows once after fullscreen) -->
+    <div id="initialSettings">
+        <h2>GAME SETTINGS</h2>
+        
+        <div class="settings-group">
+            <h3>SPEED & DIFFICULTY</h3>
+            <div class="slider-container">
+                <span class="slider-label">GAME SPEED: <span id="speedValue" class="highlight">100ms</span></span>
+                <input type="range" min="50" max="300" value="100" id="speedSlider">
+            </div>
+            <div class="slider-container">
+                <span class="slider-label">AI LOOKAHEAD: <span id="lookaheadValue" class="highlight">500</span></span>
+                <input type="range" min="1" max="1000" value="500" id="lookaheadSlider">
+            </div>
+        </div>
+
+        <div class="settings-group">
+            <h3>SNAKE APPEARANCE</h3>
+            <div class="slider-container">
+                <span class="slider-label">BODY WIDTH: <span id="bodyWidthValue" class="highlight">80%</span></span>
+                <input type="range" min="50" max="100" value="80" id="bodyWidthSlider">
+            </div>
+            <div class="slider-container">
+                <span class="slider-label">BODY GAP: <span id="bodyGapValue" class="highlight">0%</span></span>
+                <input type="range" min="0" max="30" value="0" id="bodyGapSlider">
+            </div>
+        </div>
+
+        <div class="settings-group">
+            <h3>FOOD APPEARANCE</h3>
+            <div class="slider-container">
+                <span class="slider-label">SIZE: <span id="foodSizeValue" class="highlight">100%</span></span>
+                <input type="range" min="50" max="150" value="100" id="foodSizeSlider">
+            </div>
+            <div class="slider-container">
+                <span class="slider-label">PULSE SPEED: <span id="foodPulseValue" class="highlight">100%</span></span>
+                <input type="range" min="0" max="200" value="100" id="foodPulseSlider">
+            </div>
+        </div>
+
+        <button id="startGameBtn">START GAME</button>
+    </div>
+
+    <!-- Hidden Control Toggle -->
+    <button id="toggleControlsBtn">⚙️</button>
+
+    <!-- Hidden Controls Panel -->
+    <div id="hiddenControls">
+        <div class="hidden-control-row">
+            <button id="pauseBtn">PAUSE</button>
+            <button id="resetBtn">RESET</button>
+        </div>
+        <div class="hidden-control-row">
+            <button id="modeBtn">AUTO MODE</button>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME VARIABLES ---
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Dynamic grid based on screen size
+        let GRID_W, GRID_H, CELL_SIZE;
+        
+        let snake = [], food = {}, direction = 'right', inputQueue = [];
+        let gameSpeed = 100, gameInterval = null;
+        let score = 0, highScore = localStorage.getItem('snakeHighScore') || 0;
+        let moves = 0, isPaused = false, isGameOver = false, isManual = false;
+        let foodPulse = 0;
+        
+        // Advanced Settings
+        let lookaheadSteps = 500;
+        let bodyWidth = 0.8;
+        let bodyGap = 0;
+        let foodSize = 1.0;
+        let foodPulseStrength = 1.0;
+
+        // UI Elements
+        const fullscreenPrompt = document.getElementById('fullscreenPrompt');
+        const enterFullscreenBtn = document.getElementById('enterFullscreenBtn');
+        const initialSettings = document.getElementById('initialSettings');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const finalScoreEl = document.getElementById('finalScore');
+        const restartCountdownEl = document.getElementById('restartCountdown');
+        const toggleControlsBtn = document.getElementById('toggleControlsBtn');
+        const hiddenControls = document.getElementById('hiddenControls');
+
+        // Slider displays
+        const speedValue = document.getElementById('speedValue');
+        const lookaheadValue = document.getElementById('lookaheadValue');
+        const bodyWidthValue = document.getElementById('bodyWidthValue');
+        const bodyGapValue = document.getElementById('bodyGapValue');
+        const foodSizeValue = document.getElementById('foodSizeValue');
+        const foodPulseValue = document.getElementById('foodPulseValue');
+
+        // --- FULLSCREEN SETUP ---
+        function enterFullscreen() {
+            const elem = document.documentElement;
+            
+            if (elem.requestFullscreen) {
+                elem.requestFullscreen();
+            } else if (elem.webkitRequestFullscreen) {
+                elem.webkitRequestFullscreen();
+            } else if (elem.msRequestFullscreen) {
+                elem.msRequestFullscreen();
+            }
+            
+            fullscreenPrompt.style.display = 'none';
+            
+            // Show initial settings once
+            setTimeout(() => {
+                adjustCanvasSize();
+                initialSettings.style.display = 'flex';
+            }, 100);
+        }
+
+        function adjustCanvasSize() {
+            // Calculate grid based on screen size
+            const screenWidth = window.innerWidth;
+            const screenHeight = window.innerHeight;
+            
+            // Target cell size for smooth gameplay
+            const targetCellSize = Math.min(
+                Math.floor(screenWidth / 72),
+                Math.floor(screenHeight / 40)
+            );
+            
+            CELL_SIZE = Math.max(5, targetCellSize); // Minimum 5px
+            
+            // Adjust grid dimensions to fit screen
+            GRID_W = Math.floor(screenWidth / CELL_SIZE);
+            GRID_H = Math.floor(screenHeight / CELL_SIZE);
+            
+            // Ensure even grid for skip logic
+            GRID_W = GRID_W % 2 === 0 ? GRID_W : GRID_W - 1;
+            GRID_H = GRID_H % 2 === 0 ? GRID_H : GRID_H - 1;
+            
+            canvas.width = screenWidth;
+            canvas.height = screenHeight;
+            canvas.style.display = 'block';
+        }
+
+        // --- GAME FUNCTIONS ---
+        function init() {
+            // Start in center of grid (even coordinates)
+            const startX = Math.floor(GRID_W / 4) * 2;
+            const startY = Math.floor(GRID_H / 2) * 2;
+            
+            snake = [
+                {x: startX, y: startY},
+                {x: startX - 2, y: startY},
+                {x: startX - 4, y: startY}
+            ];
+            
+            generateFood();
+            score = 0;
+            moves = 0;
+            isGameOver = false;
+            direction = 'right';
+            inputQueue = [];
+            gameOverScreen.style.display = 'none';
+            
+            // Show hidden controls toggle
+            toggleControlsBtn.style.display = 'block';
+        }
+
+        function generateFood() {
+            let onSnake;
+            do {
+                onSnake = false;
+                food = {
+                    x: Math.floor(Math.random() * (GRID_W / 2)) * 2,
+                    y: Math.floor(Math.random() * (GRID_H / 2)) * 2
+                };
+                for (let s of snake) if (s.x === food.x && s.y === food.y) onSnake = true;
+            } while (onSnake);
+        }
+
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Snake with custom body width and gap
+            for (let i = 0; i < snake.length; i++) {
+                const curr = snake[i];
+                
+                const segmentSize = CELL_SIZE * bodyWidth;
+                const offset = (CELL_SIZE - segmentSize) / 2;
+                const gapOffset = bodyGap * CELL_SIZE / 100;
+                
+                ctx.fillStyle = '#FFF';
+                ctx.fillRect(
+                    curr.x * CELL_SIZE + offset + gapOffset/2,
+                    curr.y * CELL_SIZE + offset + gapOffset/2,
+                    segmentSize - gapOffset,
+                    segmentSize - gapOffset
+                );
+                
+                // Connect segments
+                if (i < snake.length - 1) {
+                    const next = snake[i + 1];
+                    const midX = (curr.x + next.x) / 2;
+                    const midY = (curr.y + next.y) / 2;
+                    
+                    ctx.fillRect(
+                        midX * CELL_SIZE + offset + gapOffset/2,
+                        midY * CELL_SIZE + offset + gapOffset/2,
+                        segmentSize - gapOffset,
+                        segmentSize - gapOffset
+                    );
+                }
+            }
+
+            // Draw Pulsing Food
+            foodPulse += 0.1;
+            const pulse = Math.abs(Math.sin(foodPulse)) * foodPulseStrength * 0.5 + 0.5;
+            const currentFoodSize = foodSize * pulse;
+            const foodOffset = (CELL_SIZE - CELL_SIZE * currentFoodSize) / 2;
+            
+            // Glow effect
+            ctx.shadowColor = '#FF0000';
+            ctx.shadowBlur = 15;
+            ctx.fillStyle = 'rgba(255, 0, 0, 0.7)';
+            ctx.fillRect(
+                food.x * CELL_SIZE + foodOffset - 5,
+                food.y * CELL_SIZE + foodOffset - 5,
+                CELL_SIZE * currentFoodSize + 10,
+                CELL_SIZE * currentFoodSize + 10
+            );
+            
+            // Main food
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#FF0000';
+            ctx.fillRect(
+                food.x * CELL_SIZE + foodOffset,
+                food.y * CELL_SIZE + foodOffset,
+                CELL_SIZE * currentFoodSize,
+                CELL_SIZE * currentFoodSize
+            );
+        }
+
+        // --- AI LOGIC (Same as before) ---
+        function isSafePosition(pos, checkBody = true) {
+            if (pos.x < 0 || pos.x >= GRID_W || pos.y < 0 || pos.y >= GRID_H) return false;
+            
+            if (checkBody) {
+                for (let i = 0; i < snake.length - 1; i++) {
+                    if (snake[i].x === pos.x && snake[i].y === pos.y) return false;
+                }
+            }
+            return true;
+        }
+
+        function simulateMove(move, steps = lookaheadSteps) {
+            const simSnake = JSON.parse(JSON.stringify(snake));
+            const simFood = {...food};
+            let simScore = score;
+            let simDirection = move.dir;
+            
+            for (let i = 0; i < steps; i++) {
+                const newHead = {...simSnake[0]};
+                
+                switch(simDirection) {
+                    case 'right': newHead.x += 2; break;
+                    case 'left': newHead.x -= 2; break;
+                    case 'up': newHead.y -= 2; break;
+                    case 'down': newHead.y += 2; break;
+                }
+                
+                if (!isSafePosition(newHead, true)) {
+                    return {safe: false, steps: i, score: simScore};
+                }
+                
+                simSnake.unshift(newHead);
+                
+                if (newHead.x === simFood.x && newHead.y === simFood.y) {
+                    simScore += 10;
+                } else {
+                    simSnake.pop();
+                }
+            }
+            return {safe: true, steps: steps, score: simScore};
+        }
+
+        function smartAI() {
+            const head = snake[0];
+            const directions = [
+                {dx: 2, dy: 0, dir: 'right'},
+                {dx: -2, dy: 0, dir: 'left'},
+                {dx: 0, dy: 2, dir: 'down'},
+                {dx: 0, dy: -2, dir: 'up'}
+            ];
+
+            let bestMove = direction;
+            let maxScore = -Infinity;
+
+            for (let m of directions) {
+                if ((m.dir === 'right' && direction === 'left') ||
+                    (m.dir === 'left' && direction === 'right') ||
+                    (m.dir === 'up' && direction === 'down') ||
+                    (m.dir === 'down' && direction === 'up')) continue;
+
+                const newPos = {x: head.x + m.dx, y: head.y + m.dy};
+                
+                if (!isSafePosition(newPos)) continue;
+
+                const sim = simulateMove(m);
+                
+                let score = 0;
+                if (sim.safe) {
+                    score += 1000;
+                    score += sim.score * 10;
+                } else {
+                    score = sim.steps;
+                }
+
+                if (score > maxScore) {
+                    maxScore = score;
+                    bestMove = m.dir;
+                }
+            }
+
+            return bestMove;
+        }
+
+        function aggressiveAI() {
+            const head = snake[0];
+            const queue = [{x: head.x, y: head.y, path: []}];
+            const visited = new Set([`${head.x},${head.y}`]);
+            
+            const moves_ai = [
+                {dx: 2, dy: 0, dir: 'right'},
+                {dx: -2, dy: 0, dir: 'left'},
+                {dx: 0, dy: 2, dir: 'down'},
+                {dx: 0, dy: -2, dir: 'up'}
+            ];
+
+            while (queue.length > 0) {
+                let curr = queue.shift();
+                if (curr.x === food.x && curr.y === food.y) {
+                    return curr.path.length > 0 ? curr.path[0] : 'right';
+                }
+
+                for (let m of moves_ai) {
+                    let nx = curr.x + m.dx, ny = curr.y + m.dy;
+                    let key = `${nx},${ny}`;
+                    
+                    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H && 
+                        !visited.has(key) && 
+                        !isBodyAt(nx, ny)) {
+                        
+                        visited.add(key);
+                        queue.push({x: nx, y: ny, path: [...curr.path, m.dir]});
+                    }
+                }
+            }
+
+            return smartAI();
+        }
+
+        function isBodyAt(x, y) {
+            for(let i = 0; i < snake.length - 1; i++) 
+                if(snake[i].x === x && snake[i].y === y) return true;
+            return false;
+        }
+
+        // --- GAME LOOP ---
+        function update() {
+            if (isPaused || isGameOver) { draw(); return; }
+
+            moves++;
+
+            // Controls
+            if (isManual && inputQueue.length > 0) {
+                direction = inputQueue.shift();
+            } else if (!isManual) {
+                direction = aggressiveAI();
+            }
+
+            // Move Snake
+            const head = {...snake[0]};
+            if(direction === 'right') head.x += 2;
+            else if(direction === 'left') head.x -= 2;
+            else if(direction === 'up') head.y -= 2;
+            else if(direction === 'down') head.y += 2;
+
+            // Collision Check
+            if(head.x < 0 || head.x >= GRID_W || head.y < 0 || head.y >= GRID_H || isBodyAt(head.x, head.y)) {
+                triggerGameOver();
+                return;
+            }
+
+            snake.unshift(head);
+            if(head.x === food.x && head.y === food.y) {
+                score += 10;
+                generateFood();
+            } else {
+                snake.pop();
+            }
+            draw();
+        }
+
+        function triggerGameOver() {
+            isGameOver = true;
+            clearInterval(gameInterval);
+            gameInterval = null;
+            
+            if(score > highScore) {
+                highScore = score;
+                localStorage.setItem('snakeHighScore', highScore);
+            }
+            
+            finalScoreEl.textContent = score;
+            gameOverScreen.style.display = 'flex';
+            
+            // Auto-restart countdown
+            let countdown = 2;
+            restartCountdownEl.textContent = countdown;
+            
+            const countdownInterval = setInterval(() => {
+                countdown--;
+                restartCountdownEl.textContent = countdown;
+                
+                if (countdown <= 0) {
+                    clearInterval(countdownInterval);
+                    resetGame();
+                }
+            }, 1000);
+        }
+
+        function resetGame() {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            init();
+            if (!isPaused) {
+                gameInterval = setInterval(update, gameSpeed);
+            }
+        }
+
+        // --- EVENT LISTENERS ---
+        enterFullscreenBtn.addEventListener('click', enterFullscreen);
+
+        // Start Game Button
+        document.getElementById('startGameBtn').addEventListener('click', () => {
+            initialSettings.style.display = 'none';
+            init();
+            gameInterval = setInterval(update, gameSpeed);
+        });
+
+        // Sliders
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            gameSpeed = parseInt(e.target.value);
+            speedValue.textContent = `${gameSpeed}ms`;
+        });
+
+        document.getElementById('lookaheadSlider').addEventListener('input', (e) => {
+            lookaheadSteps = parseInt(e.target.value);
+            lookaheadValue.textContent = lookaheadSteps;
+        });
+
+        document.getElementById('bodyWidthSlider').addEventListener('input', (e) => {
+            bodyWidth = parseInt(e.target.value) / 100;
+            bodyWidthValue.textContent = `${e.target.value}%`;
+        });
+
+        document.getElementById('bodyGapSlider').addEventListener('input', (e) => {
+            bodyGap = parseInt(e.target.value);
+            bodyGapValue.textContent = `${bodyGap}%`;
+        });
+
+        document.getElementById('foodSizeSlider').addEventListener('input', (e) => {
+            foodSize = parseInt(e.target.value) / 100;
+            foodSizeValue.textContent = `${e.target.value}%`;
+        });
+
+        document.getElementById('foodPulseSlider').addEventListener('input', (e) => {
+            foodPulseStrength = parseInt(e.target.value) / 100;
+            foodPulseValue.textContent = `${e.target.value}%`;
+        });
+
+        // Hidden controls
+        toggleControlsBtn.addEventListener('click', () => {
+            hiddenControls.style.display = hiddenControls.style.display === 'flex' ? 'none' : 'flex';
+        });
+
+        // Hide controls when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!hiddenControls.contains(e.target) && !toggleControlsBtn.contains(e.target)) {
+                hiddenControls.style.display = 'none';
+            }
+        });
+
+        // Control buttons
+        document.getElementById('pauseBtn').addEventListener('click', () => {
+            if (isGameOver) return;
+            isPaused = !isPaused;
+            document.getElementById('pauseBtn').textContent = isPaused ? 'RESUME' : 'PAUSE';
+        });
+
+        document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+        document.getElementById('modeBtn').addEventListener('click', (e) => {
+            isManual = !isManual;
+            e.target.textContent = isManual ? 'AUTO MODE' : 'MANUAL MODE';
+            inputQueue = [];
+        });
+
+        // Keyboard controls for manual mode
+        window.addEventListener('keydown', (e) => {
+            if (!isManual) return;
+            
+            const lastDir = inputQueue.length > 0 ? inputQueue[inputQueue.length-1] : direction;
+            
+            if(e.key === 'ArrowUp' && lastDir !== 'down') inputQueue.push('up');
+            if(e.key === 'ArrowDown' && lastDir !== 'up') inputQueue.push('down');
+            if(e.key === 'ArrowLeft' && lastDir !== 'right') inputQueue.push('left');
+            if(e.key === 'ArrowRight' && lastDir !== 'left') inputQueue.push('right');
+            
+            if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)) e.preventDefault();
+        });
+
+        // Fullscreen change detection
+        document.addEventListener('fullscreenchange', adjustCanvasSize);
+        document.addEventListener('webkitfullscreenchange', adjustCanvasSize);
+        document.addEventListener('mozfullscreenchange', adjustCanvasSize);
+        document.addEventListener('MSFullscreenChange', adjustCanvasSize);
+
+        // Resize handling
+        window.addEventListener('resize', adjustCanvasSize);
+    </script>
+</body>
+</html>
